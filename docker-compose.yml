@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+
+  postgis:
+    image: postgis/postgis:15-3.3
+    container_name: postgis_db
+    environment:
+      POSTGRES_DB: geodata
+      POSTGRES_USER: geouser
+      POSTGRES_PASSWORD: geopassword
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+    networks:
+      - geonet
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geouser -d geodata"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  geoserver:
+    image: kartoza/geoserver:2.23.0
+    container_name: geoserver_app
+    environment:
+      GEOSERVER_DATA_DIR: /opt/geoserver/data_dir
+      GEOWEBCACHE_CACHE_DIR: /opt/geoserver/data_dir/gwc
+      GEOSERVER_ADMIN_USER: admin
+      GEOSERVER_ADMIN_PASSWORD: geoserver
+      INITIAL_MEMORY: 512M
+      MAXIMUM_MEMORY: 1G
+    ports:
+      - "8081:8080"
+    volumes:
+      - geoserver_data:/opt/geoserver/data_dir
+    depends_on:
+      postgis:
+        condition: service_healthy
+    networks:
+      - geonet
+    restart: unless-stopped
+
+volumes:
+  postgis_data:
+  geoserver_data:
+
+networks:
+  geonet:
+    driver: bridge
